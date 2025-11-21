@@ -1,0 +1,21 @@
+(function( factory ) {
+	if ( typeof define === "function" && define.amd ) {
+		define( ["jquery", "../jquery.validate"], factory );
+	} else if (typeof module === "object" && module.exports) {
+		module.exports = factory( require( "jquery" ) );
+	} else {
+		factory( jQuery );
+	}
+}(function( $ ) {
+
+/*
+ * Translated default messages for the jQuery validation plugin.
+ * Locale: SD (Sindhi; سنڌي)
+ */
+$.extend( $.validator.messages, {
+    required: "هنن جاين جي ضرورت آهي",
+    remote: "هنن جاين جي ضرورت آهي",
+    email: "لکيل اي ميل غلط آهي",
+    url: "لکيل ايڊريس غلط آهي",
+    date: "لکيل تاريخ غلط آهي",
+    dateISO: "جي معيار جي مطاب�

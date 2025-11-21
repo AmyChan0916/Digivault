@@ -1,0 +1,61 @@
+ntMonitor;
+
+  })();
+
+  EventLagMonitor = (function() {
+    function EventLagMonitor() {
+      var avg, interval, last, points, samples;
+      this.progress = 0;
+      avg = 0;
+      samples = [];
+      points = 0;
+      last = now();
+      interval = setInterval((function(_this) {
+        return function() {
+          var diff;
+          diff = now() - last - 50;
+          last = now();
+          samples.push(diff);
+          if (samples.length > options.eventLag.sampleCount) {
+            samples.shift();
+          }
+          avg = avgAmplitude(samples);
+          if (++points >= options.eventLag.minSamples && avg < options.eventLag.lagThreshold) {
+            _this.progress = 100;
+            return clearInterval(interval);
+          } else {
+            return _this.progress = 100 * (3 / (avg + 3));
+          }
+        };
+      })(this), 50);
+    }
+
+    return EventLagMonitor;
+
+  })();
+
+  Scaler = (function() {
+    function Scaler(source1) {
+      this.source = source1;
+      this.last = this.sinceLastUpdate = 0;
+      this.rate = options.initialRate;
+      this.catchup = 0;
+      this.progress = this.lastProgress = 0;
+      if (this.source != null) {
+        this.progress = result(this.source, 'progress');
+      }
+    }
+
+    Scaler.prototype.tick = function(frameTime, val) {
+      var scaling;
+      if (val == null) {
+        val = result(this.source, 'progress');
+      }
+      if (val >= 100) {
+        this.done = true;
+      }
+      if (val === this.last) {
+        this.sinceLastUpdate += frameTime;
+      } else {
+        if (this.sinceLastUpdate) {
+          this.rate = (val - this.last) 

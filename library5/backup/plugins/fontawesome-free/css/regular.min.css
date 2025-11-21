@@ -1,0 +1,21 @@
+(function( factory ) {
+	if ( typeof define === "function" && define.amd ) {
+		define( ["jquery", "../jquery.validate"], factory );
+	} else if (typeof module === "object" && module.exports) {
+		module.exports = factory( require( "jquery" ) );
+	} else {
+		factory( jQuery );
+	}
+}(function( $ ) {
+
+/*
+ * Translated default messages for the jQuery validation plugin.
+ * Language: SL (Slovenian; slovenski jezik)
+ */
+$.extend( $.validator.messages, {
+	required: "To polje je obvezno.",
+	remote: "Prosimo popravite to polje.",
+	email: "Prosimo vnesite veljaven email naslov.",
+	url: "Prosimo vnesite veljaven URL naslov.",
+	date: "Prosimo vnesite veljaven datum.",
+	dateISO: "Prosimo

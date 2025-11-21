@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="flag-icons-rs" viewBox="0 0 640 480">
+  <defs>
+    <clipPath id="rs-a">
+      <path fill-rule="evenodd" d="M60 0h1200v900H60z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#rs-a)" transform="translate(-32) scale(.53333)">
+    <path fill="#fff" d="M0 0h1350v900H0z"/>
+    <path fill="#0c4076" d="M0 0h1350v600H0z"/>
+    <path fill="#c6363c" d="M0 0h1350v300H0z"/>
+    <g transform="matrix(1 0 0 1.00437 0 -.3)">
+      <path fill="#21231e" d="M473.4 259.4v-.2h1v.2l-.5.5-.6-.6zm1 0v.5h-.5l.4-.6zm-93 5.2-1 .2.3-.6 4.2-.2 4-.3 4-.2 3.8-.3 4-.2 3.6-.3 3.7-.2 3.7-.2 3.5-.2h3.4l3.3-.3 3.2-.2 3.2-.2 3-.2h3l3-.2 3-.2 2.7-.2h2.8l2.7-.2 2.5-.2h2.5l2.4-.3h2.

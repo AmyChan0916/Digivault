@@ -1,0 +1,20 @@
+(function( factory ) {
+	if ( typeof define === "function" && define.amd ) {
+		define( ["jquery", "../jquery.validate"], factory );
+	} else if (typeof module === "object" && module.exports) {
+		module.exports = factory( require( "jquery" ) );
+	} else {
+		factory( jQuery );
+	}
+}(function( $ ) {
+
+/*
+ * Translated default messages for the jQuery validation plugin.
+ * Locale: BG (Bulgarian; български език)
+ */
+$.extend( $.validator.messages, {
+	required: "Полето е задължително.",
+	remote: "Моля, въведете правилната стойност.",
+	email: "Моля, въведете валиден email.",
+	url: "Моля, въведете валидно URL.",
+	date: "Моля, въведете в�

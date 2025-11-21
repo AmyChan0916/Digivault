@@ -1,0 +1,304 @@
+/*!
+ *
+ * Jquery Mapael - Dynamic maps jQuery plugin (based on raphael.js)
+ * Requires jQuery, raphael.js and jquery.mousewheel
+ *
+ * Version: 2.2.0
+ *
+ * Copyright (c) 2017 Vincent Brouté (https://www.vincentbroute.fr/mapael)
+ * Licensed under the MIT license (http://www.opensource.org/licenses/mit-license.php).
+ *
+ * Thanks to Indigo744
+ *
+ */
+(function (factory) {
+    if (typeof exports === 'object') {
+        // CommonJS
+        module.exports = factory(require('jquery'), require('raphael'), require('jquery-mousewheel'));
+    } else if (typeof define === 'function' && define.amd) {
+        // AMD. Register as an anonymous module.
+        define(['jquery', 'raphael', 'mousewheel'], factory);
+    } else {
+        // Browser globals
+        factory(jQuery, Raphael, jQuery.fn.mousewheel);
+    }
+}(function ($, Raphael, mousewheel, undefined) {
+
+    "use strict";
+
+    // The plugin name (used on several places)
+    var pluginName = "mapael";
+
+    // Version number of jQuery Mapael. See http://semver.org/ for more information.
+    var version = "2.2.0";
+
+    /*
+     * Mapael constructor
+     * Init instance vars and call init()
+     * @param container the DOM element on which to apply the plugin
+     * @param options the complete options to use
+     */
+    var Mapael = function (container, options) {
+        var self = this;
+
+        // the global container (DOM element object)
+        self.container = container;
+
+        // the global container (jQuery object)
+        self.$container = $(container);
+
+        // the global options
+        self.options = self.extendDefaultOptions(options);
+
+        // zoom TimeOut handler (used to set and clear)
+        self.zoomTO = 0;
+
+        // zoom center coordinate (set at touchstart)
+        self.zoomCenterX = 0;
+        self.zoomCenterY = 0;
+
+        // Zoom pinch (set at touchstart and touchmove)
+        self.previousPinchDist = 0;
+
+        // Zoom data
+        self.zoomData = {
+            zoomLevel: 0,
+            zoomX: 0,
+            zoomY: 0,
+            panX: 0,
+            panY: 0
+        };
+
+        self.currentViewBox = {
+            x: 0, y: 0, w: 0, h: 0
+        };
+
+        // Panning: tell if panning action is in progress
+        self.panning = false;
+
+        // Animate view box
+        self.zoomAnimID = null; // Interval handler (used to set and clear)
+        self.zoomAnimStartTime = null; // Animation start time
+        self.zoomAnimCVBTarget = null; // Current ViewBox target
+
+        // Map subcontainer jQuery object
+        self.$map = $("." + self.options.map.cssClass, self.container);
+
+        // Save initial HTML content (used by destroy method)
+        self.initialMapHTMLContent = self.$map.html();
+
+        // The tooltip jQuery object
+        self.$tooltip = {};
+
+        // The paper Raphael object
+        self.paper = {};
+
+        // The areas object list
+        self.areas = {};
+
+        // The plots object list
+        self.plots = {};
+
+        // The links object list
+        self.links = {};
+
+        // The legends list
+        self.legends = {};
+
+        // The map configuration object (taken from map file)
+        self.mapConf = {};
+
+        // Holds all custom event handlers
+        self.customEventHandlers = {};
+
+        // Let's start the initialization
+        self.init();
+    };
+
+    /*
+     * Mapael Prototype
+     * Defines all methods and properties needed by Mapael
+     * Each mapael object inherits their properties and methods from this prototype
+     */
+    Mapael.prototype = {
+
+        /* Filtering TimeOut value in ms
+         * Used for mouseover trigger over elements */
+        MouseOverFilteringTO: 120,
+        /* Filtering TimeOut value in ms
+         * Used for afterPanning trigger when panning */
+        panningFilteringTO: 150,
+        /* Filtering TimeOut value in ms
+         * Used for mouseup/touchend trigger when panning */
+        panningEndFilteringTO: 50,
+        /* Filtering TimeOut value in ms
+         * Used for afterZoom trigger when zooming */
+        zoomFilteringTO: 150,
+        /* Filtering TimeOut value in ms
+         * Used for when resizing window */
+        resizeFilteringTO: 150,
+
+        /*
+         * Initialize the plugin
+         * Called by the constructor
+         */
+        init: function () {
+            var self = this;
+
+            // Init check for class existence
+            if (self.options.map.cssClass === "" || $("." + self.options.map.cssClass, self.container).length === 0) {
+                throw new Error("The map class `" + self.options.map.cssClass + "` doesn't exists");
+            }
+
+            // Create the tooltip container
+            self.$tooltip = $("<div>").addClass(self.options.map.tooltip.cssClass).css("display", "none");
+
+            // Get the map container, empty it then append tooltip
+            self.$map.empty().append(self.$tooltip);
+
+            // Get the map from $.mapael or $.fn.mapael (backward compatibility)
+            if ($[pluginName] && $[pluginName].maps && $[pluginName].maps[self.options.map.name]) {
+                // Mapael version >= 2.x
+                self.mapConf = $[pluginName].maps[self.options.map.name];
+            } else if ($.fn[pluginName] && $.fn[pluginName].maps && $.fn[pluginName].maps[self.options.map.name]) {
+                // Mapael version <= 1.x - DEPRECATED
+                self.mapConf = $.fn[pluginName].maps[self.options.map.name];
+                if (window.console && window.console.warn) {
+                    window.console.warn("Extending $.fn.mapael is deprecated (map '" + self.options.map.name + "')");
+                }
+            } else {
+                throw new Error("Unknown map '" + self.options.map.name + "'");
+            }
+
+            // Create Raphael paper
+            self.paper = new Raphael(self.$map[0], self.mapConf.width, self.mapConf.height);
+
+            // issue #135: Check for Raphael bug on text element boundaries
+            if (self.isRaphaelBBoxBugPresent() === true) {
+                self.destroy();
+                throw new Error("Can't get boundary box for text (is your container hidden? See #135)");
+            }
+
+            // add plugin class name on element
+            self.$container.addClass(pluginName);
+
+            if (self.options.map.tooltip.css) self.$tooltip.css(self.options.map.tooltip.css);
+            self.setViewBox(0, 0, self.mapConf.width, self.mapConf.height);
+
+            // Handle map size
+            if (self.options.map.width) {
+                // NOT responsive: map has a fixed width
+                self.paper.setSize(self.options.map.width, self.mapConf.height * (self.options.map.width / self.mapConf.width));
+            } else {
+                // Responsive: handle resizing of the map
+                self.initResponsiveSize();
+            }
+
+            // Draw map areas
+            $.each(self.mapConf.elems, function (id) {
+                // Init area object
+                self.areas[id] = {};
+                // Set area options
+                self.areas[id].options = self.getElemOptions(
+                    self.options.map.defaultArea,
+                    (self.options.areas[id] ? self.options.areas[id] : {}),
+                    self.options.legend.area
+                );
+                // draw area
+                self.areas[id].mapElem = self.paper.path(self.mapConf.elems[id]);
+            });
+
+            // Hook that allows to add custom processing on the map
+            if (self.options.map.beforeInit) self.options.map.beforeInit(self.$container, self.paper, self.options);
+
+            // Init map areas in a second loop
+            // Allows text to be added after ALL areas and prevent them from being hidden
+            $.each(self.mapConf.elems, function (id) {
+                self.initElem(id, 'area', self.areas[id]);
+            });
+
+            // Draw links
+            self.links = self.drawLinksCollection(self.options.links);
+
+            // Draw plots
+            $.each(self.options.plots, function (id) {
+                self.plots[id] = self.drawPlot(id);
+            });
+
+            // Attach zoom event
+            self.$container.on("zoom." + pluginName, function (e, zoomOptions) {
+                self.onZoomEvent(e, zoomOptions);
+            });
+
+            if (self.options.map.zoom.enabled) {
+                // Enable zoom
+                self.initZoom(self.mapConf.width, self.mapConf.height, self.options.map.zoom);
+            }
+
+            // Set initial zoom
+            if (self.options.map.zoom.init !== undefined) {
+                if (self.options.map.zoom.init.animDuration === undefined) {
+                    self.options.map.zoom.init.animDuration = 0;
+                }
+                self.$container.trigger("zoom", self.options.map.zoom.init);
+            }
+
+            // Create the legends for areas
+            self.createLegends("area", self.areas, 1);
+
+            // Create the legends for plots taking into account the scale of the map
+            self.createLegends("plot", self.plots, self.paper.width / self.mapConf.width);
+
+            // Attach update event
+            self.$container.on("update." + pluginName, function (e, opt) {
+                self.onUpdateEvent(e, opt);
+            });
+
+            // Attach showElementsInRange event
+            self.$container.on("showElementsInRange." + pluginName, function (e, opt) {
+                self.onShowElementsInRange(e, opt);
+            });
+
+            // Attach delegated events
+            self.initDelegatedMapEvents();
+            // Attach delegated custom events
+            self.initDelegatedCustomEvents();
+
+            // Hook that allows to add custom processing on the map
+            if (self.options.map.afterInit) self.options.map.afterInit(self.$container, self.paper, self.areas, self.plots, self.options);
+
+            $(self.paper.desc).append(" and Mapael " + self.version + " (https://www.vincentbroute.fr/mapael/)");
+        },
+
+        /*
+         * Destroy mapael
+         * This function effectively detach mapael from the container
+         *   - Set the container back to the way it was before mapael instanciation
+         *   - Remove all data associated to it (memory can then be free'ed by browser)
+         *
+         * This method can be call directly by user:
+         *     $(".mapcontainer").data("mapael").destroy();
+         *
+         * This method is also automatically called if the user try to call mapael
+         * on a container already containing a mapael instance
+         */
+        destroy: function () {
+            var self = this;
+
+            // Detach all event listeners attached to the container
+            self.$container.off("." + pluginName);
+            self.$map.off("." + pluginName);
+
+            // Detach the global resize event handler
+            if (self.onResizeEvent) $(window).off("resize." + pluginName, self.onResizeEvent);
+
+            // Empty the container (this will also detach all event listeners)
+            self.$map.empty();
+
+            // Replace initial HTML content
+            self.$map.html(self.initialMapHTMLContent);
+
+            // Empty legend containers and replace initial HTML content
+            $.each(self.legends, function(legendType) {
+                $.each(self.legends[legendType], function(legendIndex) {
+        

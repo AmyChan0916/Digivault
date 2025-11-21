@@ -1,0 +1,22 @@
+(function( factory ) {
+	if ( typeof define === "function" && define.amd ) {
+		define( ["jquery", "../jquery.validate"], factory );
+	} else if (typeof module === "object" && module.exports) {
+		module.exports = factory( require( "jquery" ) );
+	} else {
+		factory( jQuery );
+	}
+}(function( $ ) {
+
+/*
+ * Translated default messages for the jQuery validation plugin.
+ * Locale: bn_BD (Bengali, Bangladesh)
+ */
+$.extend( $.validator.messages, {
+	required: "এই তথ্যটি আবশ্যক।",
+	remote: "এই তথ্যটি ঠিক করুন।",
+	email: "অনুগ্রহ করে একটি সঠিক মেইল ঠিকানা লিখুন।",
+	url: "অনুগ্রহ করে একটি সঠিক লিঙ্ক দিন।",
+	date: "তারিখ সঠিক নয়।",
+	dateISO: "অনুগ্রহ করে একটি সঠিক (ISO) তারিখ লিখুন।",
+	number
